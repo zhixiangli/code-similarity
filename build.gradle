@@ -5,7 +5,7 @@ plugins {
 }
 
 group = 'com.zhixiangli'
-version = '0.0.2'
+version = '0.1.0'
 description = 'code similarity detection, calculate program similarity'
 
 java {
@@ -24,6 +24,35 @@ dependencies {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release = 11
+}
+
+tasks.withType(Javadoc).configureEach {
+    options.encoding = 'UTF-8'
+    if (options instanceof StandardJavadocDocletOptions) {
+        options.charSet = 'UTF-8'
+        options.docEncoding = 'UTF-8'
+        options.noTimestamp = true
+    }
+}
+
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+tasks.withType(Jar).configureEach {
+    from(rootProject.file('LICENSE')) {
+        into 'META-INF'
+    }
+}
+
+tasks.named('jar').configure {
+    manifest {
+        attributes(
+            'Implementation-Title': project.name,
+            'Implementation-Version': project.version
+        )
+    }
 }
 
 tasks.withType(Test).configureEach {
