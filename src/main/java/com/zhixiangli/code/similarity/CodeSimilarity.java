@@ -5,7 +5,8 @@ package com.zhixiangli.code.similarity;
 
 import com.zhixiangli.code.similarity.common.CodeUtils;
 import com.zhixiangli.code.similarity.strategy.LongestCommonSubsequenceSimilarity;
-import org.apache.commons.lang3.StringUtils;
+
+import java.util.Objects;
 
 /**
  *
@@ -29,7 +30,7 @@ public class CodeSimilarity {
      * @param similarityAlgorithm algorithm to be used.
      */
     public CodeSimilarity(final SimilarityAlgorithm similarityAlgorithm) {
-        this.similarityAlgorithm = similarityAlgorithm;
+        this.similarityAlgorithm = Objects.requireNonNull(similarityAlgorithm, "similarityAlgorithm must not be null");
     }
 
     /**
@@ -37,11 +38,11 @@ public class CodeSimilarity {
      * get code similarity
      *
      * @param a source code
-     * @param b anathor source code
+     * @param b another source code
      * @return similarity, which is in [0, 1]
      */
     public double get(final String a, final String b) {
-        if (StringUtils.isEmpty(a) || StringUtils.isEmpty(b)) {
+        if (isEmpty(a) || isEmpty(b)) {
             return 0;
         }
         final String aAfter = CodeUtils.removeComments(a);
@@ -53,7 +54,11 @@ public class CodeSimilarity {
      * @param similarityAlgorithm the similarityAlgorithm to set
      */
     public void setSimilarityAlgorithm(final SimilarityAlgorithm similarityAlgorithm) {
-        this.similarityAlgorithm = similarityAlgorithm;
+        this.similarityAlgorithm = Objects.requireNonNull(similarityAlgorithm, "similarityAlgorithm must not be null");
+    }
+
+    private static boolean isEmpty(final String s) {
+        return s == null || s.isEmpty();
     }
 
 }

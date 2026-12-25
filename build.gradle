@@ -9,9 +9,6 @@ version = '0.0.2'
 description = 'code similarity detection, calculate program similarity'
 
 java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(17)
-    }
     withSourcesJar()
     withJavadocJar()
 }
@@ -21,13 +18,12 @@ repositories {
 }
 
 dependencies {
-    implementation 'org.apache.commons:commons-lang3:3.17.0'
-    implementation 'org.apache.commons:commons-collections4:4.4'
     testImplementation 'junit:junit:4.13.2'
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+    options.release = 11
 }
 
 tasks.withType(Test).configureEach {

@@ -4,15 +4,14 @@
 package com.zhixiangli.code.similarity.strategy;
 
 import com.zhixiangli.code.similarity.SimilarityAlgorithm;
-import org.apache.commons.collections4.CollectionUtils;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 /**
  * calculate cosine similarity of two codes
@@ -30,17 +29,21 @@ public class CosineSimilarity implements SimilarityAlgorithm {
     /*
      * (non-Javadoc)
      *
-     * @see com.zhixiangli.codesimilarity.SimilarityAlg#get(java.lang.String, java.lang.String)
+     * @see com.zhixiangli.code.similarity.SimilarityAlgorithm#get(java.lang.String, java.lang.String)
      */
     @Override
     public double get(final String a, final String b) {
+        if (a == null || a.isEmpty() || b == null || b.isEmpty()) {
+            return 0;
+        }
+
         final List<String> aList = getTerms(a);
-        if (CollectionUtils.isEmpty(aList)) {
+        if (aList.isEmpty()) {
             return 0;
         }
 
         final List<String> bList = getTerms(b);
-        if (CollectionUtils.isEmpty(bList)) {
+        if (bList.isEmpty()) {
             return 0;
         }
 
@@ -70,8 +73,12 @@ public class CosineSimilarity implements SimilarityAlgorithm {
      * @param termsList strings
      * @return the number of occurrences of each strings
      */
-    private Map<String, Integer> getFrequency(final List<String> termsList) {
-        return termsList.parallelStream().collect(Collectors.groupingBy(str -> str, Collectors.summingInt(str -> 1)));
+    private Map<String, Long> getFrequency(final List<String> termsList) {
+        final Map<String, Long> frequency = new HashMap<>();
+        for (final String term : termsList) {
+            frequency.merge(term, 1L, Long::sum);
+        }
+        return frequency;
     }
 
     /**
@@ -80,17 +87,32 @@ public class CosineSimilarity implements SimilarityAlgorithm {
      *
      * @param aFrequency vector
      * @param bFrequency another vector
-     * @return cosine value
+     * @return cosine value in [0, 1]
      */
-    private double getCosine(final Map<String, Integer> aFrequency, final Map<String, Integer> bFrequency) {
-        final double up = aFrequency.keySet().parallelStream().filter(bFrequency::containsKey)
-                .collect(Collectors.summarizingDouble(key -> aFrequency.get(key) * bFrequency.get(key))).getSum();
-        final double a = getQuadraticSum(aFrequency.values());
-        final double b = getQuadraticSum(bFrequency.values());
-        return up / Math.sqrt(a * b);
+    private double getCosine(final Map<String, Long> aFrequency, final Map<String, Long> bFrequency) {
+        final Map<String, Long> smaller = aFrequency.size() <= bFrequency.size() ? aFrequency : bFrequency;
+        final Map<String, Long> larger = smaller == aFrequency ? bFrequency : aFrequency;
+        double dot = 0.0;
+        for (final Map.Entry<String, Long> entry : smaller.entrySet()) {
+            final Long other = larger.get(entry.getKey());
+            if (other != null) {
+                dot += (double) entry.getValue() * other;
+            }
+        }
+        final double normA = getQuadraticSum(aFrequency.values());
+        final double normB = getQuadraticSum(bFrequency.values());
+        final double denominator = Math.sqrt(normA) * Math.sqrt(normB);
+        if (denominator == 0.0) {
+            return 0.0;
+        }
+        return Math.max(0.0, Math.min(1.0, dot / denominator));
     }
 
-    private double getQuadraticSum(final Collection<Integer> collection) {
-        return collection.stream().reduce(0, (result, x) -> result + (x * x));
+    private double getQuadraticSum(final Collection<Long> collection) {
+        double sum = 0.0;
+        for (final long count : collection) {
+            sum += (double) count * count;
+        }
+        return sum;
     }
 }
