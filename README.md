@@ -160,21 +160,10 @@ The following features are planned for a future release and do **not** exist yet
 - Identifier-normalized tokenization and **Winnowing** (MOSS-style) fingerprinting for Java and C-family code.
 - A batch pairwise **CLI** and a single-file **HTML diff report**.
 
-## Comparison with Other Tools
-
-Snapshot as of December 2026:
-
-| Tool | License | Language / Runtime | Dependencies | Key Capability | Latest Release |
-| --- | --- | --- | --- | --- | --- |
-| `code-similarity` (`master`) | Apache-2.0 | Java (11+ bytecode; JDK 17+ to build) | None at runtime | Readable pairwise LCS and cosine similarity Java library (educational + embeddable) | Unreleased on `master` (legacy `0.0.2`: 2017-01) |
-| [jplag/JPlag](https://github.com/jplag/JPlag) | GPL-3.0 | Java (SE 25) | Language parsers (JavaC, ANTLR 4, JavaCC, etc.) | Parser-based plagiarism detection (19 formats + multi-language), CLI, Java API, report viewer UI, optional token normalization | `v6.3.0` (2025-12) |
-| [kucherenko/jscpd](https://github.com/kucherenko/jscpd) | MIT | Rust native binary (v5) | Self-contained binary (no runtime deps; crate deps when built from source) | Copy/paste and clone detection across 220+ formats with Rabin-Karp hashing; opt-in Type-2/Type-3 passes | `v5.4.4` (2026-12) |
-| [PMD CPD](https://pmd.github.io/pmd/pmd_userdocs_cpd.html) ([pmd/pmd](https://github.com/pmd/pmd)) | BSD-style | Java (8+ runtime; JDK 21+ to build) | PMD distribution / language module JARs | Multi-language copy/paste detection via CLI, Ant task, and Maven plugin | `7.30.0` (2026-11) |
-
 ## When NOT to Use
 
-- **High-stakes plagiarism or obfuscated submissions:** Neither algorithm builds an AST or normalizes identifiers, so renaming variables or rewriting control flow lowers scores. Use a parser-based detector such as JPlag instead.
-- **Repository-wide duplicate scanning:** `code-similarity` compares two `String` inputs at a time and does not include directory traversal, a CLI, or an HTML report yet. Use PMD CPD or jscpd for repository scans.
+- **High-stakes plagiarism or obfuscated submissions:** Neither algorithm builds an AST or normalizes identifiers, so renaming variables or rewriting control flow lowers scores.
+- **Repository-wide duplicate scanning:** `code-similarity` compares two `String` inputs at a time and does not include directory traversal, a CLI, or an HTML report yet.
 - **Non-C-style comment languages:** `CodeUtils.removeComments` strips only `//` and `/* ... */`. Languages such as Python (`#`), SQL (`--`), or HTML (`<!-- -->`) need custom comment stripping first.
 - **Latency-sensitive comparisons of very large files with LCS:** While `LongestCommonSubsequenceSimilarity` uses `O(min(m, n))` memory for its DP buffer (`O(m + n)` including the stripped strings), its worst-case runtime remains `O(m * n)` when inputs differ throughout.
 - **Strict Maven Central consumption today:** Only the legacy 2017 Java 8 artifact (`0.0.2`, with Apache Commons dependencies) is currently on Maven Central. Use `master` built from source if you need the zero-dependency Java 11 version.
@@ -200,10 +189,6 @@ It ignores whitespace changes and C-style comments (`//`, `/* ... */`), and `Cos
 ### How does `CodeUtils.removeComments` treat string literals and adjacent tokens?
 
 It walks the input with a single-pass state machine, preserving `//` and `/*` inside quoted string and character literals (with backslash escapes). Block comments are non-nested and replaced with a single space `' '` so `int/*c*/x` becomes `int x` rather than `intx`. Single-line `//` comments keep their trailing `\r` or `\n` line break.
-
-### When is `code-similarity` a better fit than JPlag?
-
-Choose `code-similarity` when you want a tiny, readable, Apache-2.0, zero-dependency Java 11+ library for teaching, prototyping, or lightweight pairwise scoring inside a JVM app where GPL-3.0 licensing or a Java SE 25 runtime is undesirable. Choose JPlag when you need parser-based plagiarism detection across many languages and an interactive report viewer.
 
 ## Contributing & Links
 

@@ -160,21 +160,10 @@ CodeSimilarity exactAfterComments = new CodeSimilarity((a, b) -> a.equals(b) ? 1
 - 面向 Java 及 C 系语言的标识符归一化分词与 **Winnowing**（MOSS 风格）指纹算法。
 - 批量成对比对的 **CLI** 工具与单文件 **HTML 差异报告**。
 
-## 与同类工具对比
-
-截至 2026 年 12 月：
-
-| 工具 | 许可证 | 语言 / 运行时 | 依赖 | 核心能力 | 最新发布 |
-| --- | --- | --- | --- | --- | --- |
-| `code-similarity`（`master`） | Apache-2.0 | Java（11+ 字节码；构建需 JDK 17+） | 无运行时依赖 | 易读的成对 LCS 与余弦相似度 Java 库（教学 + 嵌入） | `master` 尚未发版（旧版 `0.0.2`：2017-01） |
-| [jplag/JPlag](https://github.com/jplag/JPlag) | GPL-3.0 | Java（SE 25） | 语言解析器（JavaC、ANTLR 4、JavaCC 等） | 基于解析器的抄袭检测（19 种格式 + 多语言）、CLI、Java API、报告查看 UI、可选词元归一化 | `v6.3.0`（2025-12） |
-| [kucherenko/jscpd](https://github.com/kucherenko/jscpd) | MIT | Rust 原生二进制（v5） | 独立二进制（无运行时依赖；源码构建含 Rust crate 依赖） | 基于 Rabin-Karp 哈希的 220+ 格式复制粘贴与克隆检测；可选 Type-2/Type-3 通道 | `v5.4.4`（2026-12） |
-| [PMD CPD](https://pmd.github.io/pmd/pmd_userdocs_cpd.html)（[pmd/pmd](https://github.com/pmd/pmd)） | BSD-style | Java（8+ 运行；构建需 JDK 21+） | PMD 发行包 / 语言模块 JAR | 通过 CLI、Ant 任务与 Maven 插件进行多语言复制粘贴检测 | `7.30.0`（2026-11） |
-
 ## 适用边界（何时不建议使用）
 
-- **严肃的学术抄袭判定或抗混淆场景：** 两种算法均不构建 AST，也不做标识符归一化，重命名变量或改写控制流会拉低分值。此类场景请使用 JPlag 等基于解析器的工具。
-- **整个代码仓库的重复代码扫描：** `code-similarity` 每次仅比较两个 `String` 输入，目前没有目录扫描、CLI 或 HTML 报告。请使用 PMD CPD 或 jscpd。
+- **严肃的学术抄袭判定或抗混淆场景：** 两种算法均不构建 AST，也不做标识符归一化，重命名变量或改写控制流会拉低分值。
+- **整个代码仓库的重复代码扫描：** `code-similarity` 每次仅比较两个 `String` 输入，目前没有目录扫描、CLI 或 HTML 报告。
 - **非 C 风格注释语言：** `CodeUtils.removeComments` 仅移除 `//` 与 `/* ... */`。处理 Python（`#`）、SQL（`--`）或 HTML（`<!-- -->`）等语言前需要自行预处理注释。
 - **对延迟敏感的超长文件 LCS 比对：** `LongestCommonSubsequenceSimilarity` 虽然将 DP 缓冲区控制在 `O(min(m, n))`（计入去空白字符串后为 `O(m + n)`），但当两段代码整体差异较大时，最坏时间复杂度仍为 `O(m * n)`。
 - **当前必须直接从 Maven Central 引入最新版：** 目前 Maven Central 上仅有 2017 年发布的旧版 Java 8 构件（`0.0.2`，含 Apache Commons 依赖）。如需零依赖 Java 11 版本，请从 `master` 构建。
@@ -200,10 +189,6 @@ CodeSimilarity exactAfterComments = new CodeSimilarity((a, b) -> a.equals(b) ? 1
 ### `CodeUtils.removeComments` 如何处理字符串字面量和相邻词元？
 
 它通过单遍状态机扫描输入，保留字符串和字符字面量中的 `//` 与 `/*`（支持反斜杠转义）。块注释不支持嵌套，会被替换为单个空格 `' '`，因此 `int/*c*/x` 会变为 `int x` 而不是 `intx`。单行 `//` 注释会保留末尾的 `\r` 或 `\n` 换行符。
-
-### 什么情况下 `code-similarity` 比 JPlag 更合适？
-
-如果你需要一个小巧、易读、Apache-2.0 协议、零运行时依赖且兼容 Java 11+ 的库，用于教学、原型验证或在 JVM 应用中做轻量成对评分（且不希望引入 GPL-3.0 协议或 Java SE 25 运行时），可以选择 `code-similarity`。如果你需要多语言、基于解析器的抄袭检测和交互式报告查看器，请选择 JPlag。
 
 ## 参与贡献与相关链接
 
