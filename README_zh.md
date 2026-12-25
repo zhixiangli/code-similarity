@@ -26,10 +26,10 @@
 ```bash
 git clone https://github.com/zhixiangli/code-similarity.git
 cd code-similarity
-./gradlew check jar
+./gradlew check assemble
 ```
 
-构建完成后会生成 `build/libs/code-similarity-0.0.2.jar`（Windows 请使用 `gradlew.bat`）。
+构建完成后会生成 `build/libs/code-similarity-0.1.0.jar`、`code-similarity-0.1.0-sources.jar` 与 `code-similarity-0.1.0-javadoc.jar`（Windows 请使用 `gradlew.bat`）。
 
 将以下示例保存为 `Example.java`：
 
@@ -56,8 +56,8 @@ public class Example {
 使用构建好的 JAR 编译并运行（Windows 请将 `:` 替换为 `;`）：
 
 ```bash
-javac -cp build/libs/code-similarity-0.0.2.jar Example.java
-java -cp .:build/libs/code-similarity-0.0.2.jar Example
+javac -cp build/libs/code-similarity-0.1.0.jar Example.java
+java -cp .:build/libs/code-similarity-0.1.0.jar Example
 ```
 
 预期输出：
@@ -69,17 +69,34 @@ java -cp .:build/libs/code-similarity-0.0.2.jar Example
 
 在上面的余弦相似度示例中，两段代码各包含 10 个频次为 1 的不同词元，其中 9 个相同（`9 / 10`）。为避免中间结果上溢或下溢，`CosineSimilarity` 按 `9.0 / (Math.sqrt(10.0) * Math.sqrt(10.0))` 计算；在 IEEE-754 `double` 精度下 `Math.sqrt(10.0) * Math.sqrt(10.0)` 为 `10.000000000000002`，因此输出 `0.8999999999999998`。
 
+## 示例对照
+
+下表分别使用 `new CodeSimilarity()`（LCS）和 `new CodeSimilarity(new CosineSimilarity())`，将四段候选代码与同一基线字符串进行比较：
+
+```java
+String base = "int sum(int a, int b) { int total = a + b; return total; }";
+```
+
+| 场景 | 代码 B | LCS | Cosine | 原因 |
+| --- | --- | --- | --- | --- |
+| 完全相同 | `int sum(int a, int b) { int total = a + b; return total; }` | `1.0` | `1.0` | 完全一致 |
+| 修改注释 | `/* add */ int sum(int a, int b) { int total = a + b; return total; } // sum` | `1.0` | `1.0` | 已移除 C 风格注释 |
+| 调整格式 | <code>int sum(int a, int b) {<br>&nbsp;&nbsp;&nbsp;&nbsp;int total=a+b;<br>&nbsp;&nbsp;&nbsp;&nbsp;return total;<br>}</code> | `1.0` | `1.0` | 已忽略空白字符 |
+| 重命名变量 | `int sum(int x, int y) { int result = x + y; return result; }` | `0.7111111111111111` | `0.6` | 标识符按原样匹配 |
+
+在重命名变量的例子中，去空白后两段长度分别为 44 和 46，LCS 保留了 32 个匹配字符（`2 * 32 / (44 + 46)`）；余弦相似度保留了共享的关键字与方法名（`int` 四次、`sum`、`return`），在平方范数 30 中占 18（`18 / 30`）。调整格式一行使用 LF 换行与 4 空格缩进。
+
 ## 安装与依赖
 
 ### 方式一：从 `master` 源码构建（推荐）
 
-`master` 包含零运行时依赖的 Java 11 构建，以及注释移除、LCS 滚动数组内存优化和余弦相似度修复。可使用 `./gradlew jar` 生成本地 JAR，或安装到本地 Maven 仓库（`~/.m2/repository`）：
+`master` 包含零运行时依赖的 Java 11 构建，以及注释移除、LCS 滚动数组内存优化和余弦相似度修复。可使用 `./gradlew assemble` 在本地生成主包、源码包与 Javadoc JAR，或安装到本地 Maven 仓库（`~/.m2/repository`）：
 
 ```bash
 ./gradlew publishToMavenLocal
 ```
 
-随后即可通过 `mavenLocal()` 引用 `com.zhixiangli:code-similarity:0.0.2`。
+随后即可通过 `mavenLocal()` 引用 `com.zhixiangli:code-similarity:0.1.0`。
 
 ### 方式二：Maven Central 旧版构件（`0.0.2`）
 
@@ -103,7 +120,7 @@ Maven（仅限旧版 `0.0.2`）：
 
 ### Maven Central 命名空间说明
 
-`build.gradle` 当前保留 `group = 'com.zhixiangli'` 和 `version = '0.0.2'`，以避免静默破坏既有坐标。由于 `zhixiangli.com` 域名已不再持有，发布到 Maven Central 属于可选项；如果未来选择发布新版本到 Maven Central，将迁移至 Maven Central Portal 下的 `io.github.zhixiangli` 命名空间（替代已下线的 `oss.sonatype.org`）。
+`build.gradle` 设置 `version = '0.1.0'` 并保留 `group = 'com.zhixiangli'`，以避免静默更改既有 group 坐标。由于 `zhixiangli.com` 域名已不再持有，发布到 Maven Central 属于可选项；如果未来选择发布新版本到 Maven Central，将迁移至 Maven Central Portal 下的 `io.github.zhixiangli` 命名空间（替代已下线的 `oss.sonatype.org`）。
 
 ## 算法原理
 

@@ -26,10 +26,10 @@ Clone the repository and build the JAR from `master`:
 ```bash
 git clone https://github.com/zhixiangli/code-similarity.git
 cd code-similarity
-./gradlew check jar
+./gradlew check assemble
 ```
 
-This creates `build/libs/code-similarity-0.0.2.jar` (on Windows, use `gradlew.bat`).
+This creates `build/libs/code-similarity-0.1.0.jar`, `code-similarity-0.1.0-sources.jar`, and `code-similarity-0.1.0-javadoc.jar` (on Windows, use `gradlew.bat`).
 
 Save the following example as `Example.java`:
 
@@ -56,8 +56,8 @@ public class Example {
 Compile and run against the built JAR (replace `:` with `;` on Windows):
 
 ```bash
-javac -cp build/libs/code-similarity-0.0.2.jar Example.java
-java -cp .:build/libs/code-similarity-0.0.2.jar Example
+javac -cp build/libs/code-similarity-0.1.0.jar Example.java
+java -cp .:build/libs/code-similarity-0.1.0.jar Example
 ```
 
 Expected output:
@@ -69,17 +69,34 @@ Expected output:
 
 For cosine similarity above, the two inputs each contain 10 distinct frequency-1 tokens with 9 in common (`9 / 10`). `CosineSimilarity` evaluates `9.0 / (Math.sqrt(10.0) * Math.sqrt(10.0))` to avoid intermediate overflow or underflow, which yields `0.8999999999999998` in IEEE-754 `double` because `Math.sqrt(10.0) * Math.sqrt(10.0)` is `10.000000000000002`.
 
+## Worked Examples
+
+Each row compares a candidate snippet against this baseline string with `new CodeSimilarity()` (LCS) and `new CodeSimilarity(new CosineSimilarity())`:
+
+```java
+String base = "int sum(int a, int b) { int total = a + b; return total; }";
+```
+
+| Case | Code B | LCS | Cosine | Reason |
+| --- | --- | --- | --- | --- |
+| Identical | `int sum(int a, int b) { int total = a + b; return total; }` | `1.0` | `1.0` | Exact match |
+| Comment-edited | `/* add */ int sum(int a, int b) { int total = a + b; return total; } // sum` | `1.0` | `1.0` | C-style comments stripped |
+| Reformatted | <code>int sum(int a, int b) {<br>&nbsp;&nbsp;&nbsp;&nbsp;int total=a+b;<br>&nbsp;&nbsp;&nbsp;&nbsp;return total;<br>}</code> | `1.0` | `1.0` | Whitespace ignored |
+| Variable-renamed | `int sum(int x, int y) { int result = x + y; return result; }` | `0.7111111111111111` | `0.6` | Identifiers matched verbatim |
+
+In the renamed pair, LCS keeps 32 matching non-whitespace characters across lengths 44 and 46 (`2 * 32 / (44 + 46)`), and cosine keeps the shared keyword and method tokens (`int` four times, `sum`, and `return`) out of a squared norm of 30 (`18 / 30`). The reformatted row uses LF line breaks and four-space indentation.
+
 ## Installation
 
 ### Option 1: Build from `master` (recommended)
 
-`master` contains the zero-dependency Java 11 build along with the comment-stripping, LCS rolling-memory, and cosine fixes. Build a local JAR with `./gradlew jar`, or install it into your local Maven repository (`~/.m2/repository`):
+`master` contains the zero-dependency Java 11 build along with the comment-stripping, LCS rolling-memory, and cosine fixes. Build the main, sources, and Javadoc JARs locally with `./gradlew assemble`, or install them into your local Maven repository (`~/.m2/repository`):
 
 ```bash
 ./gradlew publishToMavenLocal
 ```
 
-You can then reference `com.zhixiangli:code-similarity:0.0.2` from `mavenLocal()`.
+You can then reference `com.zhixiangli:code-similarity:0.1.0` from `mavenLocal()`.
 
 ### Option 2: Legacy Maven Central artifact (`0.0.2`)
 
@@ -103,7 +120,7 @@ Maven (legacy `0.0.2` only):
 
 ### Maven Central namespace note
 
-`build.gradle` currently keeps `group = 'com.zhixiangli'` and `version = '0.0.2'` so existing coordinates do not break silently. Because the `zhixiangli.com` domain is no longer held, publishing to Maven Central is optional; if a new release is published to Maven Central in the future, it will move to `io.github.zhixiangli` on Maven Central Portal (replacing the retired `oss.sonatype.org`).
+`build.gradle` sets `version = '0.1.0'` and keeps `group = 'com.zhixiangli'` so existing group coordinates do not change silently. Because the `zhixiangli.com` domain is no longer held, publishing to Maven Central is optional; if a new release is published to Maven Central in the future, it will move to `io.github.zhixiangli` on Maven Central Portal (replacing the retired `oss.sonatype.org`).
 
 ## How It Works
 
