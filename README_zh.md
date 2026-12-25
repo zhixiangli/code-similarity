@@ -130,7 +130,7 @@ Maven（仅限旧版 `0.0.2`）：
 | 计算公式 | `2.0 * LCS(a, b) / (m + n)`（`m`、`n` 为去空白后的长度） | `dot(a, b) / (Math.sqrt(normA) * Math.sqrt(normB))`，截断至 `[0.0, 1.0]` |
 | 是否对顺序敏感 | 是（调整代码块顺序会降低分值） | 否（将词元视为无序频次映射） |
 | 时间复杂度 | 最坏 `O(m * n)`（裁剪公共前后缀后仅在中间差异段执行） | `O(len(a) + len(b))`（顺序分词与 `HashMap` 计数） |
-| 额外空间 | `O(min(m, n))`（单行滚动数组 DP） | `O(unique tokens)` |
+| 额外空间 | 单行滚动数组 DP 缓冲区为 `O(min(m, n))`（计入 `CodeUtils.removeBlank` 返回的两份去空白字符串后总计 `O(m + n)`） | `O(len(a) + len(b))`（将所有匹配的词元子串含重复项存入列表，外加频次映射） |
 | 返回 `0.0` 的条件 | `null`、空字符串或仅含空白/注释 | `null`、空字符串、仅含注释或不含 `[a-zA-Z0-9$_]+` 词元 |
 
 由于两种算法均直接基于原始文本与标识符，不解析抽象语法树（AST），**重命名变量或函数会降低两者的相似度分值**。此外，`LongestCommonSubsequenceSimilarity` 在去除空白后基于 UTF-16 `char` 执行 DP；`CosineSimilarity` 使用 `double` 对 `long` 频次累加，避免 32 位整型溢出。
@@ -176,7 +176,7 @@ CodeSimilarity exactAfterComments = new CodeSimilarity((a, b) -> a.equals(b) ? 1
 - **严肃的学术抄袭判定或抗混淆场景：** 两种算法均不构建 AST，也不做标识符归一化，重命名变量或改写控制流会拉低分值。此类场景请使用 JPlag 等基于解析器的工具。
 - **整个代码仓库的重复代码扫描：** `code-similarity` 每次仅比较两个 `String` 输入，目前没有目录扫描、CLI 或 HTML 报告。请使用 PMD CPD 或 jscpd。
 - **非 C 风格注释语言：** `CodeUtils.removeComments` 仅移除 `//` 与 `/* ... */`。处理 Python（`#`）、SQL（`--`）或 HTML（`<!-- -->`）等语言前需要自行预处理注释。
-- **对延迟敏感的超长文件 LCS 比对：** `LongestCommonSubsequenceSimilarity` 虽然将额外空间降为 `O(min(m, n))`，但当两段代码整体差异较大时，最坏时间复杂度仍为 `O(m * n)`。
+- **对延迟敏感的超长文件 LCS 比对：** `LongestCommonSubsequenceSimilarity` 虽然将 DP 缓冲区控制在 `O(min(m, n))`（计入去空白字符串后为 `O(m + n)`），但当两段代码整体差异较大时，最坏时间复杂度仍为 `O(m * n)`。
 - **当前必须直接从 Maven Central 引入最新版：** 目前 Maven Central 上仅有 2017 年发布的旧版 Java 8 构件（`0.0.2`，含 Apache Commons 依赖）。如需零依赖 Java 11 版本，请从 `master` 构建。
 
 ## 常见问题（FAQ）

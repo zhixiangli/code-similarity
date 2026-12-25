@@ -130,7 +130,7 @@ Both built-in algorithms return a score in `[0.0, 1.0]`, where `1.0` indicates i
 | Score formula | `2.0 * LCS(a, b) / (m + n)` (where `m`, `n` are non-whitespace lengths) | `dot(a, b) / (Math.sqrt(normA) * Math.sqrt(normB))`, clamped to `[0.0, 1.0]` |
 | Order-sensitive | Yes (reordering blocks lowers the score) | No (treats tokens as an unordered frequency map) |
 | Time complexity | `O(m * n)` worst case (runs over the differing middle after trimming common prefix and suffix) | `O(len(a) + len(b))` (sequential tokenization and `HashMap` counting) |
-| Extra space | `O(min(m, n))` (rolling single-row DP) | `O(unique tokens)` |
+| Extra space | `O(min(m, n))` for the rolling single-row DP buffer (`O(m + n)` total including the two stripped strings from `CodeUtils.removeBlank`) | `O(len(a) + len(b))` (stores all matched token substrings in lists, including duplicates, plus frequency maps) |
 | Returns `0.0` when | `null`, empty, or whitespace/comment-only | `null`, empty, comment-only, or no `[a-zA-Z0-9$_]+` tokens |
 
 Because both algorithms operate on raw text and identifiers without parsing an AST, **renaming variables or functions lowers both scores**. Also note that `LongestCommonSubsequenceSimilarity` runs DP over UTF-16 `char` values after whitespace removal, and `CosineSimilarity` uses `double` accumulation over `long` token counts to avoid 32-bit integer overflow.
@@ -176,7 +176,7 @@ Snapshot as of December 2026:
 - **High-stakes plagiarism or obfuscated submissions:** Neither algorithm builds an AST or normalizes identifiers, so renaming variables or rewriting control flow lowers scores. Use a parser-based detector such as JPlag instead.
 - **Repository-wide duplicate scanning:** `code-similarity` compares two `String` inputs at a time and does not include directory traversal, a CLI, or an HTML report yet. Use PMD CPD or jscpd for repository scans.
 - **Non-C-style comment languages:** `CodeUtils.removeComments` strips only `//` and `/* ... */`. Languages such as Python (`#`), SQL (`--`), or HTML (`<!-- -->`) need custom comment stripping first.
-- **Latency-sensitive comparisons of very large files with LCS:** While `LongestCommonSubsequenceSimilarity` uses `O(min(m, n))` extra memory, its worst-case runtime remains `O(m * n)` when inputs differ throughout.
+- **Latency-sensitive comparisons of very large files with LCS:** While `LongestCommonSubsequenceSimilarity` uses `O(min(m, n))` memory for its DP buffer (`O(m + n)` including the stripped strings), its worst-case runtime remains `O(m * n)` when inputs differ throughout.
 - **Strict Maven Central consumption today:** Only the legacy 2017 Java 8 artifact (`0.0.2`, with Apache Commons dependencies) is currently on Maven Central. Use `master` built from source if you need the zero-dependency Java 11 version.
 
 ## FAQ
