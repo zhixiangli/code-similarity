@@ -1,0 +1,116 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]*.[0-9]*.[0-9]*'
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build and Release
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Validate release tag matches project version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Unsupported release tag format: $TAG (expected vX.Y.Z)" >&2
+            exit 1
+          fi
+          TAG_VERSION="${TAG#v}"
+          PROJECT_VERSION="$(./gradlew --no-daemon -q properties --property version | sed -n 's/^version: //p')"
+          if [[ "$PROJECT_VERSION" != "$TAG_VERSION" ]]; then
+            echo "Tag version ($TAG_VERSION) does not match build.gradle version ($PROJECT_VERSION)" >&2
+            exit 1
+          fi
+
+      - name: Build and verify artifacts
+        run: ./gradlew --no-daemon check assemble generatePomFileForMavenJavaPublication
+
+      - name: Verify Java 11 bytecode and zero runtime dependencies
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          JAR="build/libs/code-similarity-${VERSION}.jar"
+          SOURCES_JAR="build/libs/code-similarity-${VERSION}-sources.jar"
+          JAVADOC_JAR="build/libs/code-similarity-${VERSION}-javadoc.jar"
+          POM="build/publications/mavenJava/pom-default.xml"
+
+          for f in "$JAR" "$SOURCES_JAR" "$JAVADOC_JAR" "$POM"; do
+            test -f "$f" || { echo "Missing expected artifact: $f" >&2; exit 1; }
+          done
+
+          CLASS_COUNT=0
+          while IFS= read -r entry; do
+            CLASS_NAME="${entry%.class}"
+            CLASS_NAME="${CLASS_NAME//\//.}"
+            MAJOR="$(javap -v -cp "$JAR" "$CLASS_NAME" | awk '/major version:/ {print $3; exit}')"
+            if [[ "$MAJOR" != "55" ]]; then
+              echo "Expected class major version 55 (Java 11) for $CLASS_NAME, got $MAJOR" >&2
+              exit 1
+            fi
+            CLASS_COUNT=$((CLASS_COUNT + 1))
+          done < <(jar tf "$JAR" | grep '\.class$')
+
+          if [[ "$CLASS_COUNT" -eq 0 ]]; then
+            echo "No class files found in $JAR" >&2
+            exit 1
+          fi
+
+          if grep -q '<dependencies>' "$POM"; then
+            echo "Expected zero runtime dependencies in $POM" >&2
+            exit 1
+          fi
+
+      - name: Generate SHA-256 checksums
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          (
+            cd build/libs
+            sha256sum \
+              "code-similarity-${VERSION}.jar" \
+              "code-similarity-${VERSION}-sources.jar" \
+              "code-similarity-${VERSION}-javadoc.jar" \
+              > "code-similarity-${VERSION}-SHA256SUMS.txt"
+            sha256sum -c "code-similarity-${VERSION}-SHA256SUMS.txt"
+          )
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          gh release create "$TAG" \
+            --verify-tag \
+            --title "$TAG" \
+            --generate-notes \
+            "build/libs/code-similarity-${VERSION}.jar" \
+            "build/libs/code-similarity-${VERSION}-sources.jar" \
+            "build/libs/code-similarity-${VERSION}-javadoc.jar" \
+            "build/libs/code-similarity-${VERSION}-SHA256SUMS.txt"
