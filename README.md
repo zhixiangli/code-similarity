@@ -7,71 +7,13 @@
 
 English | [中文](README_zh.md)
 
-`code-similarity` is an Apache-2.0, zero-dependency Java library that computes source code similarity using readable Longest Common Subsequence (LCS) and cosine similarity implementations.
+`code-similarity` is an Apache-2.0, zero-dependency Java library for pairwise source-code similarity in **262 SLOC** (446 lines across 5 classes in `src/main/java`). It ships readable Longest Common Subsequence (LCS) and cosine similarity implementations, a single-pass state-machine C-comment stripper that preserves string/character literals, and a functional `SimilarityAlgorithm` interface targeting Java 11 bytecode.
 
-It works both as an educational reference for how basic code similarity detection operates (such as coursework or exam checks) and as a lightweight, extensible library for JVM projects. On `master`, it targets Java 11 bytecode with zero runtime dependencies and strips C-style comments before scoring.
-
-> **Scope note:** `code-similarity` currently exposes only the Java API for pairwise LCS and cosine similarity. Identifier-normalized **Winnowing** fingerprinting, a **CLI**, and an **HTML report** are planned follow-up work and are not implemented yet.
-
-## Requirements
-
-- **Runtime (`master`):** Java 11+ (compiled with `options.release = 11`, class file major version 55; zero runtime dependencies).
-- **Building from source (`master`):** JDK 17 or 21 (any JDK supported by the bundled Gradle 9.4.0 wrapper `./gradlew`, JDK 17+). CI verifies builds and tests on JDK 17 and JDK 21 (using JUnit 4 for tests only).
-- **Legacy Maven Central (`0.0.2`):** Java 8+ (see [Installation](#installation)).
-
-## Quick Start
-
-Clone the repository and build the JAR from `master`:
-
-```bash
-git clone https://github.com/zhixiangli/code-similarity.git
-cd code-similarity
-./gradlew check assemble
-```
-
-This creates `build/libs/code-similarity-0.1.0.jar`, `code-similarity-0.1.0-sources.jar`, and `code-similarity-0.1.0-javadoc.jar` (on Windows, use `gradlew.bat`).
-
-Save the following example as `Example.java`:
-
-```java
-import com.zhixiangli.code.similarity.CodeSimilarity;
-import com.zhixiangli.code.similarity.strategy.CosineSimilarity;
-
-public class Example {
-    public static void main(String[] args) {
-        String a = "public static void main(String[] args) {System.out.println(1);}";
-        String b = "public static void main(String[] args) {System.out.println(2);}";
-
-        // Default algorithm: Longest Common Subsequence (LCS).
-        CodeSimilarity lcsSimilarity = new CodeSimilarity();
-        System.out.println(lcsSimilarity.get(a, b)); // 0.9827586206896551
-
-        // Switch to Cosine Similarity.
-        CodeSimilarity cosineSimilarity = new CodeSimilarity(new CosineSimilarity());
-        System.out.println(cosineSimilarity.get(a, b)); // 0.8999999999999998
-    }
-}
-```
-
-Compile and run against the built JAR (replace `:` with `;` on Windows):
-
-```bash
-javac -cp build/libs/code-similarity-0.1.0.jar Example.java
-java -cp .:build/libs/code-similarity-0.1.0.jar Example
-```
-
-Expected output:
-
-```text
-0.9827586206896551
-0.8999999999999998
-```
-
-For cosine similarity above, the two inputs each contain 10 distinct frequency-1 tokens with 9 in common (`9 / 10`). `CosineSimilarity` evaluates `9.0 / (Math.sqrt(10.0) * Math.sqrt(10.0))` to avoid intermediate overflow or underflow, which yields `0.8999999999999998` in IEEE-754 `double` because `Math.sqrt(10.0) * Math.sqrt(10.0)` is `10.000000000000002`.
+> **Scope:** `master` provides the pairwise Java API (LCS and cosine). Identifier-normalized Winnowing fingerprinting, a batch CLI, and an HTML diff report are planned follow-up work and are not implemented yet.
 
 ## Worked Examples
 
-Each row compares a candidate snippet against this baseline string with `new CodeSimilarity()` (LCS) and `new CodeSimilarity(new CosineSimilarity())`:
+Each row compares Code B against this baseline using `new CodeSimilarity()` (LCS) and `new CodeSimilarity(new CosineSimilarity())`:
 
 ```java
 String base = "int sum(int a, int b) { int total = a + b; return total; }";
@@ -84,136 +26,78 @@ String base = "int sum(int a, int b) { int total = a + b; return total; }";
 | Reformatted | <code>int sum(int a, int b) {<br>&nbsp;&nbsp;&nbsp;&nbsp;int total=a+b;<br>&nbsp;&nbsp;&nbsp;&nbsp;return total;<br>}</code> | `1.0` | `1.0` | Whitespace ignored |
 | Variable-renamed | `int sum(int x, int y) { int result = x + y; return result; }` | `0.7111111111111111` | `0.6` | Identifiers matched verbatim |
 
-In the renamed pair, LCS keeps 32 matching non-whitespace characters across lengths 44 and 46 (`2 * 32 / (44 + 46)`), and cosine keeps the shared keyword and method tokens (`int` four times, `sum`, and `return`) out of a squared norm of 30 (`18 / 30`). The reformatted row uses LF line breaks and four-space indentation.
+In the renamed row, LCS keeps 32 matching non-whitespace characters across lengths 44 and 46 (`2 * 32 / (44 + 46)`), and cosine keeps the shared keyword/method tokens (`int` four times, `sum`, `return`) over a squared norm of 30 (`18 / 30`).
 
-## Installation
+## LCS vs. Cosine Comparison
 
-### Option 1: Build from `master` (recommended)
-
-`master` contains the zero-dependency Java 11 build along with the comment-stripping, LCS rolling-memory, and cosine fixes. Build the main, sources, and Javadoc JARs locally with `./gradlew assemble`, or install them into your local Maven repository (`~/.m2/repository`):
-
-```bash
-./gradlew publishToMavenLocal
-```
-
-You can then reference `com.zhixiangli:code-similarity:0.1.0` from `mavenLocal()`.
-
-### Option 2: Legacy Maven Central artifact (`0.0.2`)
-
-The published [Maven Central artifact](https://central.sonatype.com/artifact/com.zhixiangli/code-similarity) `com.zhixiangli:code-similarity:0.0.2` is a **legacy Java 8 release** published on `2017-01-14` (class file major version 52). It pulls in `org.apache.commons:commons-lang3:3.5` and `org.apache.commons:commons-collections4:4.1`, and it does **not** include the zero-dependency cleanup, Java 11 target, or bug fixes on `master`.
-
-Gradle (legacy `0.0.2` only):
-
-```groovy
-implementation 'com.zhixiangli:code-similarity:0.0.2'
-```
-
-Maven (legacy `0.0.2` only):
-
-```xml
-<dependency>
-    <groupId>com.zhixiangli</groupId>
-    <artifactId>code-similarity</artifactId>
-    <version>0.0.2</version>
-</dependency>
-```
-
-### Maven Central namespace note
-
-`build.gradle` sets `version = '0.1.0'` and keeps `group = 'com.zhixiangli'` so existing group coordinates do not change silently. Because the `zhixiangli.com` domain is no longer held, publishing to Maven Central is optional; if a new release is published to Maven Central in the future, it will move to `io.github.zhixiangli` on Maven Central Portal (replacing the retired `oss.sonatype.org`).
-
-## How It Works
-
-### 1. Preprocessing (`CodeSimilarity` and `CodeUtils`)
-
-Calling `CodeSimilarity.get(a, b)` returns `0.0` if either input is `null` or empty. Otherwise it strips C-style comments using `CodeUtils.removeComments` before passing the result to the configured `SimilarityAlgorithm`.
-
-`CodeUtils.removeComments` uses a single-pass state machine that:
-
-- preserves string (`"..."`) and character (`'...'`) literals, including backslash escapes (so `"https://example.com"` stays intact);
-- treats block comments (`/* ... */`) as non-nested (so `/*/` does not close itself);
-- replaces each `/* ... */` block comment with a single space `' '` so adjacent tokens (such as `int/*c*/x`) do not glue together;
-- strips `//` single-line comments while preserving their trailing `\r` or `\n` line breaks.
-
-`CodeUtils.removeBlank` removes Unicode whitespace while preserving supplementary code points via `Character::toString`. Callers inspecting `CodeUtils.removeComments` directly should expect those preserved space and newline separators.
-
-### 2. LCS vs. Cosine Similarity
-
-Both built-in algorithms return a score in `[0.0, 1.0]`, where `1.0` indicates identical normalized input and `0.0` indicates no overlap (or empty/non-matching input after preprocessing).
+Both built-in strategies return a similarity score in `[0.0, 1.0]` (`1.0` = identical after preprocessing, `0.0` = no overlap or empty input):
 
 | Aspect | `LongestCommonSubsequenceSimilarity` (default) | `CosineSimilarity` |
 | --- | --- | --- |
-| Input representation | Non-whitespace character sequence (`CodeUtils.removeBlank`) | Bag of `[a-zA-Z0-9$_]+` token frequencies (punctuation and operators ignored) |
-| Score formula | `2.0 * LCS(a, b) / (m + n)` (where `m`, `n` are non-whitespace lengths) | `dot(a, b) / (Math.sqrt(normA) * Math.sqrt(normB))`, clamped to `[0.0, 1.0]` |
-| Order-sensitive | Yes (reordering blocks lowers the score) | No (treats tokens as an unordered frequency map) |
-| Time complexity | `O(m * n)` worst case (runs over the differing middle after trimming common prefix and suffix) | `O(len(a) + len(b))` (sequential tokenization and `HashMap` counting) |
-| Extra space | `O(min(m, n))` for the rolling single-row DP buffer (`O(m + n)` total including the two stripped strings from `CodeUtils.removeBlank`) | `O(len(a) + len(b))` (stores all matched token substrings in lists, including duplicates, plus frequency maps) |
+| Representation | Non-whitespace UTF-16 `char` sequence (`CodeUtils.removeBlank`) | Bag of `[a-zA-Z0-9$_]+` token counts (punctuation/operators ignored) |
+| Formula | `2.0 * LCS(a, b) / (m + n)` | `dot(a, b) / (Math.sqrt(normA) * Math.sqrt(normB))`, clamped to `[0.0, 1.0]` |
+| Order-sensitive | Yes (block reordering lowers score) | No (unordered token frequencies) |
+| Time | `O(m * n)` worst case (trims common prefix/suffix first) | `O(len(a) + len(b))` |
+| Extra space | `O(min(m, n))` rolling single-row DP (`O(m + n)` including stripped strings) | `O(len(a) + len(b))` (token lists + `HashMap` counts) |
 | Returns `0.0` when | `null`, empty, or whitespace/comment-only | `null`, empty, comment-only, or no `[a-zA-Z0-9$_]+` tokens |
 
-Because both algorithms operate on raw text and identifiers without parsing an AST, **renaming variables or functions lowers both scores**. Also note that `LongestCommonSubsequenceSimilarity` runs DP over UTF-16 `char` values after whitespace removal, and `CosineSimilarity` uses `double` accumulation over `long` token counts to avoid 32-bit integer overflow.
+## Requirements
 
-### 3. Custom Algorithms
+- **Runtime (`master`, `0.1.0`):** Java 11+ (`options.release = 11`, class file major version `55`, zero runtime dependencies).
+- **Build (`master`):** JDK 17+ (tested in CI on JDK 17 and 21 via bundled Gradle 9.4.0 `./gradlew`; JUnit 4 for tests only).
 
-`CodeSimilarity` accepts any implementation of `SimilarityAlgorithm` (`double get(String a, String b)`) in its constructor or via `setSimilarityAlgorithm(...)`. Both reject `null` with `NullPointerException`.
+## Quick Start
+
+```bash
+git clone https://github.com/zhixiangli/code-similarity.git
+cd code-similarity
+./gradlew check assemble            # Builds build/libs/code-similarity-0.1.0{,-sources,-javadoc}.jar
+./gradlew publishToMavenLocal       # Optional: install com.zhixiangli:code-similarity:0.1.0 to ~/.m2
+```
+
+Use in Java (`javac -cp build/libs/code-similarity-0.1.0.jar Example.java && java -cp .:build/libs/code-similarity-0.1.0.jar Example`, replacing `:` with `;` on Windows):
 
 ```java
 import com.zhixiangli.code.similarity.CodeSimilarity;
+import com.zhixiangli.code.similarity.strategy.CosineSimilarity;
 
+public class Example {
+    public static void main(String[] args) {
+        String a = "public static void main(String[] args) {System.out.println(1);}";
+        String b = "public static void main(String[] args) {System.out.println(2);}";
+
+        System.out.println(new CodeSimilarity().get(a, b));                        // 0.9827586206896551 (LCS)
+        System.out.println(new CodeSimilarity(new CosineSimilarity()).get(a, b));  // 0.8999999999999998 (9 / 10 in IEEE-754)
+    }
+}
+```
+
+`CosineSimilarity` evaluates `dot / (Math.sqrt(normA) * Math.sqrt(normB))` with `double` accumulation over `long` counts to prevent overflow; for `9 / 10`, IEEE-754 `Math.sqrt(10.0) * Math.sqrt(10.0)` is `10.000000000000002`, yielding `0.8999999999999998`.
+
+Plug in any custom `SimilarityAlgorithm` (`double get(String a, String b)`; `null` throws `NullPointerException`):
+
+```java
 CodeSimilarity exactAfterComments = new CodeSimilarity((a, b) -> a.equals(b) ? 1.0 : 0.0);
 ```
 
-### Public API Overview
+## Architecture and API
 
-- `com.zhixiangli.code.similarity.CodeSimilarity`: entry point that strips comments and delegates to a `SimilarityAlgorithm` (defaults to `LongestCommonSubsequenceSimilarity`).
-- `com.zhixiangli.code.similarity.SimilarityAlgorithm`: functional interface defining `double get(String a, String b)`.
-- `com.zhixiangli.code.similarity.strategy.LongestCommonSubsequenceSimilarity`: normalized LCS similarity using prefix/suffix trimming and rolling-row DP.
-- `com.zhixiangli.code.similarity.strategy.CosineSimilarity`: bag-of-tokens cosine similarity over `[a-zA-Z0-9$_]+`.
-- `com.zhixiangli.code.similarity.common.CodeUtils`: `removeComments`, `removeBlockComments`, `removeSingleLineComments`, and `removeBlank`.
+1. **`CodeSimilarity`:** returns `0.0` on `null`/empty inputs, strips C-style comments via `CodeUtils.removeComments`, and delegates to the configured `SimilarityAlgorithm`.
+2. **`CodeUtils`:** single-pass state machine (`removeComments`, `removeBlockComments`, `removeSingleLineComments`, `removeBlank`) that preserves string (`"..."`) and char (`'...'`) literals with backslash escapes, treats `/* ... */` as non-nested and replaces each block comment with `' '` (so `int/*c*/x` stays `int x`), keeps `\r`/`\n` after `//` comments, and preserves supplementary Unicode code points in `removeBlank`.
+3. **`SimilarityAlgorithm` implementations:** `LongestCommonSubsequenceSimilarity` and `CosineSimilarity`.
 
-## Planned Follow-Up
+## Legacy Maven Central (`0.0.2`)
 
-The following features are planned for a future release and do **not** exist yet:
+[Maven Central `com.zhixiangli:code-similarity:0.0.2`](https://central.sonatype.com/artifact/com.zhixiangli/code-similarity) is a legacy Java 8 build from `2017-01-14` that pulls in `commons-lang3:3.5` and `commons-collections4:4.1` and predates the zero-dependency Java 11 rewrite and bug fixes on `master`. Build `0.1.0` from `master` instead. Because `zhixiangli.com` is no longer held, publishing to Maven Central is optional; any future Maven Central release would move to `io.github.zhixiangli` on Maven Central Portal.
 
-- Identifier-normalized tokenization and **Winnowing** (MOSS-style) fingerprinting for Java and C-family code.
-- A batch pairwise **CLI** and a single-file **HTML diff report**.
+## Limitations
 
-## When NOT to Use
+- **No AST or identifier normalization yet:** renaming variables or rewriting control flow lowers both LCS and cosine scores.
+- **Pairwise string API only:** no directory traversal, batch CLI, or HTML report yet.
+- **C-style comments only:** `CodeUtils.removeComments` strips `//` and `/* ... */`, not Python (`#`), SQL (`--`), or HTML (`<!-- -->`) comments.
+- **Worst-case `O(m * n)` LCS runtime:** rolling-row DP keeps DP buffer memory at `O(min(m, n))`, but highly divergent large files still run in quadratic time.
 
-- **High-stakes plagiarism or obfuscated submissions:** Neither algorithm builds an AST or normalizes identifiers, so renaming variables or rewriting control flow lowers scores.
-- **Repository-wide duplicate scanning:** `code-similarity` compares two `String` inputs at a time and does not include directory traversal, a CLI, or an HTML report yet.
-- **Non-C-style comment languages:** `CodeUtils.removeComments` strips only `//` and `/* ... */`. Languages such as Python (`#`), SQL (`--`), or HTML (`<!-- -->`) need custom comment stripping first.
-- **Latency-sensitive comparisons of very large files with LCS:** While `LongestCommonSubsequenceSimilarity` uses `O(min(m, n))` memory for its DP buffer (`O(m + n)` including the stripped strings), its worst-case runtime remains `O(m * n)` when inputs differ throughout.
-- **Strict Maven Central consumption today:** Only the legacy 2017 Java 8 artifact (`0.0.2`, with Apache Commons dependencies) is currently on Maven Central. Use `master` built from source if you need the zero-dependency Java 11 version.
+## Links and License
 
-## FAQ
-
-### Why does the Quick Start cosine score print `0.8999999999999998` instead of `0.9`?
-
-Both sample strings contain 10 distinct frequency-1 tokens with 9 shared, so the exact fraction is `9 / 10`. `CosineSimilarity` computes `9.0 / (Math.sqrt(10.0) * Math.sqrt(10.0))` to guard against intermediate overflow or underflow, and in IEEE-754 `double` `Math.sqrt(10.0) * Math.sqrt(10.0)` equals `10.000000000000002`, producing `0.8999999999999998`.
-
-### Is `CosineSimilarity` a cosine similarity or a cosine distance?
-
-It returns **cosine similarity** in `[0.0, 1.0]`, where `1.0` means identical token frequency directions and `0.0` means no shared tokens (cosine distance would be `1.0 - similarity`). An earlier version of this README mislabeled it as "Cosine Distance".
-
-### Should I use Maven Central `0.0.2` or build from `master`?
-
-Build from `master` if you want zero runtime dependencies, Java 11 bytecode, and the comment-stripping, LCS rolling-memory, and cosine fixes. `com.zhixiangli:code-similarity:0.0.2` is a legacy Java 8 build from `2017-01-14` that depends on `commons-lang3:3.5` and `commons-collections4:4.1`. If a future release is optionally published to Maven Central, it will use the `io.github.zhixiangli` namespace.
-
-### Does `code-similarity` handle renamed variables or reformatted code?
-
-It ignores whitespace changes and C-style comments (`//`, `/* ... */`), and `CosineSimilarity` is unaffected by reordering blocks of code. However, renaming variables or functions lowers scores for both LCS and cosine similarity because identifiers are matched verbatim. Identifier normalization and Winnowing are planned as follow-up work.
-
-### How does `CodeUtils.removeComments` treat string literals and adjacent tokens?
-
-It walks the input with a single-pass state machine, preserving `//` and `/*` inside quoted string and character literals (with backslash escapes). Block comments are non-nested and replaced with a single space `' '` so `int/*c*/x` becomes `int x` rather than `intx`. Single-line `//` comments keep their trailing `\r` or `\n` line break.
-
-## Contributing & Links
-
-- Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
-- Related Java algorithm repository: [zhixiangli/keyword-search](https://github.com/zhixiangli/keyword-search)
-- Legacy Maven Central page: [com.zhixiangli:code-similarity](https://central.sonatype.com/artifact/com.zhixiangli/code-similarity)
-- More projects: [github.com/zhixiangli](https://github.com/zhixiangli)
-
-## License
-
-Licensed under the Apache License, Version 2.0 (`Apache-2.0`). See [LICENSE](LICENSE) for the full text.
+- Related zero-dependency Java algorithm repo: [zhixiangli/keyword-search](https://github.com/zhixiangli/keyword-search)
+- [Contributing](CONTRIBUTING.md) · [Legacy Maven Central](https://central.sonatype.com/artifact/com.zhixiangli/code-similarity) · [Apache-2.0 License](LICENSE) · [More projects by @zhixiangli](https://github.com/zhixiangli)
